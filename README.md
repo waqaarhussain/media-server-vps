@@ -45,11 +45,22 @@ Archives made before this update remain supported. If they lack embedded qBittor
 
 ## Install on the NEW server
 
-Download to a file, then run it so interactive prompts work:
+### 1. Upload your backup from Windows
+
+Open PowerShell on your PC. Replace `YOUR_BACKUP.tar.gz.gpg` with the filename in Downloads and `YOUR_VPS_IP` with the new server's IP address.
+
+```powershell
+scp "$env:USERPROFILE\Downloads\YOUR_BACKUP.tar.gz.gpg" root@YOUR_VPS_IP:/root/
+```
+
+If your VPS login is `ubuntu`, use `ubuntu@YOUR_VPS_IP:~/` as the destination instead. Wait for the upload to finish.
+
+### 2. Run the installer on the new VPS
+
+Connect to the new VPS over SSH using the same login you used for the upload. Run this in the VPS terminal:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/waqaarhussain/media-server-vps/main/bootstrap.sh -o /tmp/media-vps-bootstrap.sh
-sudo bash /tmp/media-vps-bootstrap.sh
+curl -fsSL https://raw.githubusercontent.com/waqaarhussain/media-server-vps/main/bootstrap.sh -o /tmp/media-vps-bootstrap.sh && sudo bash /tmp/media-vps-bootstrap.sh
 ```
 
 After cloning or safely updating this repository, the installer searches the VPS for encrypted `.tar.gz.gpg`, `.tgz.gpg` and `.tar.gpg` files and shows a numbered list, newest first, with sizes and modification times. Choose the backup by number, or press Enter for number 1. It only reads filenames and metadata during discovery; your backup is still validated when decrypted. You can rescan after uploading, enter a path manually, or cancel. Virtual system directories (`/proc`, `/sys`, `/dev`, `/run`, `/snap`) and symbolic links are skipped.
