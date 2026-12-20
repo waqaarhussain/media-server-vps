@@ -2,6 +2,31 @@
 
 A native Ubuntu media stack with a dashboard, Telegram movie bot, Radarr, Prowlarr, qBittorrent, FTP and File Browser. Each web app has its own port. This repository is separate from the original AppBox project.
 
+## Restore from OneDrive on a fresh VPS
+
+**Recommended installation for a fresh Ubuntu 24.04 or 26.04 VPS.** If your encrypted backup is already in OneDrive, run this over SSH on the new server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/waqaarhussain/media-server-vps/main/bootstrap.sh -o /tmp/media-vps-bootstrap.sh && sudo bash /tmp/media-vps-bootstrap.sh --restore-onedrive
+```
+
+1. Run the PowerShell sign-in command printed by the installer in a separate window on your PC. Sign into the Microsoft account that owns the backup folder, then paste the copied token into the hidden VPS prompt.
+2. Paste the OneDrive folder link, or press Enter for `Documents/Backups/Media Server`. Pick your encrypted backup from the list. The newest candidate is the default.
+3. Enter the **original media-server backup passphrase**. The installer verifies the archive before prompting to format any disks. Finish the normal dedicated server setup and follow the [bot cutover instructions](#telegram-cutover).
+
+The installer reconnects backups automatically after a successful restore, reusing your original backup passphrase for future encrypted backups. It creates a systemd timer for **00:00 Europe/London every day**, including UK daylight saving changes. An already-installed VPS can connect its OneDrive with `sudo media-vps cloud-backup setup`.
+
+Daily archives use the same encrypted backup format and are saved under `media-server-daily-v1` inside the chosen OneDrive folder. Each automatic upload is checked before it receives a completion marker. The timer keeps 30 completed automatic cloud archives and two completed automatic local archives. An interrupted upload remains on the VPS for retry. Archives you placed in the parent folder are left alone. This backs up the media server settings and excludes movie files and torrent history.
+
+```bash
+sudo media-vps cloud-backup now
+sudo media-vps cloud-backup status
+sudo media-vps cloud-backup disable
+sudo media-vps cloud-backup enable
+```
+
+Automatic backup needs the OneDrive connection and passphrase, which are stored in root-only files on the VPS. Keep a separate copy of the passphrase for recovery on a new server. If Microsoft asks you to reconnect, run `sudo media-vps cloud-backup setup` again.
+
 ## Fresh library migration
 
 This installer imports **settings only** from an encrypted `media-server backup` archive. It restores app binaries, indexers, quality profiles, API credentials and Telegram configuration. It empties movie records, movie files, download/import history, blocklists, queued commands and old bot requests/watchlists in a temporary decrypted copy **before Radarr starts**. Old logs, artwork and backup caches are discarded. No media payload or old torrent session is imported. The original encrypted archive is never modified.
@@ -36,39 +61,14 @@ Custom completion scripts, watched folders, proxy/interface bindings, old WebUI 
 
 Archives made before this update remain supported. If they lack embedded qBittorrent settings, the installer offers the earlier separate `qbit-settings-....json.gpg` export, or **S** for fresh defaults. The standalone export helper remains available for this compatibility case. `--qbit-settings /path/qbit-settings-....json.gpg` explicitly overrides the embedded settings; `--fresh-qbit` deliberately skips them.
 
-## Restore from OneDrive on a fresh VPS
-
-Use this when the encrypted backup is already in your personal OneDrive. Run it over SSH on the new VPS:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/waqaarhussain/media-server-vps/main/bootstrap.sh -o /tmp/media-vps-bootstrap.sh && sudo bash /tmp/media-vps-bootstrap.sh --restore-onedrive
-```
-
-1. Run the PowerShell sign-in command printed by the installer in a separate window on your PC. Sign into the Microsoft account that owns the backup folder, then paste the copied token into the hidden VPS prompt.
-2. Paste the OneDrive folder link, or press Enter for `Documents/Backups/Media Server`. Pick your encrypted backup from the list. The newest candidate is the default.
-3. Enter the **original media-server backup passphrase**. The installer verifies the archive before prompting to format any disks. Finish the normal dedicated server setup and follow the [bot cutover instructions](#telegram-cutover).
-
-The installer reconnects backups after a successful restore. It creates a systemd timer for **00:00 Europe/London every day**, including UK daylight saving changes. An already-installed VPS can connect its OneDrive with `sudo media-vps cloud-backup setup`.
-
-Daily archives use the same encrypted backup format and are saved under `media-server-daily-v1` inside the chosen OneDrive folder. Each automatic upload is checked before it receives a completion marker. The timer keeps 30 completed automatic cloud archives and two completed automatic local archives. An interrupted upload remains on the VPS for retry. Archives you placed in the parent folder are left alone. This backs up the media server settings and excludes movie files and torrent history.
-
-```bash
-sudo media-vps cloud-backup now
-sudo media-vps cloud-backup status
-sudo media-vps cloud-backup disable
-sudo media-vps cloud-backup enable
-```
-
-Automatic backup needs the OneDrive connection and passphrase, which are stored in root-only files on the VPS. Keep a separate copy of the passphrase for recovery on a new server. If Microsoft asks you to reconnect, run `sudo media-vps cloud-backup setup` again.
-
 ## Before running
 
 * Use a fresh Ubuntu 24.04 or 26.04 server with root/sudo access and the same CPU architecture as the backup. Restored native binaries must be compatible with the target libraries; the installer rejects an older libc.
-* Upload the encrypted `.tar.gz.gpg` backup to the new server and keep its encryption passphrase ready.
+* Keep your original backup encryption passphrase ready. For OneDrive restore, the installer downloads the backup directly. For manual restore, upload the encrypted `.tar.gz.gpg` archive first.
 * Automatic pooling expects exactly **4 × 8 TB physical disks**. Existing RAID, partitions on data disks, or a small Ubuntu root filesystem require a reviewed storage layout first. Do not assume provider-installed RAID can be erased safely.
 * Keep the old Telegram bot running until the new stack is ready. The new bot remains stopped until you explicitly activate it.
 
-## Install on the NEW server
+## Alternative: manual restore from an uploaded backup
 
 ### 1. Upload your backup from Windows
 
