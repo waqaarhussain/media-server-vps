@@ -27,6 +27,8 @@ sudo media-vps cloud-backup enable
 
 Automatic backup needs the OneDrive connection and passphrase, which are stored in root-only files on the VPS. Keep a separate copy of the passphrase for recovery on a new server. If Microsoft asks you to reconnect, run `sudo media-vps cloud-backup setup` again.
 
+After installation, type `helper` to see the full command list at any time.
+
 ## Fresh library migration
 
 This installer imports **settings only** from an encrypted `media-server backup` archive. It restores app binaries, indexers, quality profiles, API credentials and Telegram configuration. It empties movie records, movie files, download/import history, blocklists, queued commands and old bot requests/watchlists in a temporary decrypted copy **before Radarr starts**. Old logs, artwork and backup caches are discarded. No media payload or old torrent session is imported. The original encrypted archive is never modified.
@@ -156,6 +158,8 @@ sudo media-vps activate
 Type `OLD BOT STOPPED` when prompted. Two servers must not poll the same Telegram token simultaneously. Send `/start` to the existing bot. Its library starts empty.
 
 ## Maintenance
+
+Type `helper` on the VPS to display all available commands and what they do, including manual and scheduled OneDrive backups, bot controls, updates and status checks. The helper is installed automatically during fresh setup and by `update-live` on existing dedicated installations.
 
 ```bash
 sudo media-vps status

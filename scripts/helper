@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cat <<'HELP'
+Media server helpers
+
+Everyday
+  helper                            Show this command list
+  update-live                       Update the media server code and bot
+  media-vps status                  Check dedicated-server services and storage
+  media-server status               Check Radarr, Prowlarr and Telegram bot
+
+OneDrive backups
+  media-vps cloud-backup status     Check the midnight UK backup schedule
+  media-vps cloud-backup now        Create and upload an encrypted backup now
+  media-vps cloud-backup setup      Connect or reconnect your OneDrive account
+  media-vps cloud-backup disable    Pause automatic backups
+  media-vps cloud-backup enable     Resume automatic backups
+  media-server backup               Create an encrypted local backup
+
+Telegram bot
+  media-vps activate                Activate after stopping the old server's bot
+  media-server stop                 Stop the bot
+  media-server start                Start the bot after initial activation
+
+Movie search and quality
+  media-server recommendations      Choose IMDb or MDBList recommendations
+  media-server quality              Apply optional Dolby Vision/Atmos preferences
+  media-server indexers-check       Diagnose supported indexers
+  media-server indexers             Add reviewed indexers
+  media-server indexers-undo        Undo the indexer additions
+  media-server years                Enable verified release-year matching
+  media-server years-undo           Remove the release-year adapter
+
+Advanced / migration
+  media-vps install --restore-onedrive    Restore on a fresh dedicated VPS
+  media-vps install --help                Show installer options
+  media-server paths                       Change saved media root paths
+  media-server backup --qbit-url URL        Use a specific qBittorrent WebUI
+  media-server update                      Deploy the checked-out bot code
+  media-vps --help                         All dedicated-server options
+  media-server --help                      All legacy and bot options
+  media-server install                     Legacy native app installation
+  media-server restore FILE                Legacy full snapshot restore
+  media-server setup                       Legacy bot credential setup
+
+Use the fresh VPS installer for migration. Legacy install/restore/setup commands
+are for advanced recovery and should not be used for normal dedicated VPS setup.
+Commands that change server settings request sudo automatically.
+HELP

@@ -593,6 +593,7 @@ def install(args, *, restore_secret=None):
     print('Fresh library: no media files, movie records or history imported.')
     print('On the OLD server run: media-server stop')
     print('Then on THIS server run: media-vps activate')
+    print('Type helper at any time to list the available commands.')
 
 
 def main():

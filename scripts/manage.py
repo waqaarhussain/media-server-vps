@@ -128,7 +128,7 @@ def unit(template, cfg, **extra):
 
 
 def install_helpers():
-    for name in ('media-server', 'update-live', 'media-vps'):
+    for name in ('media-server', 'update-live', 'media-vps', 'helper'):
         atomic(Path('/usr/local/bin') / name, (REPO / 'scripts' / name).read_text(), 0o755)
 
 
@@ -396,7 +396,7 @@ def backup(cfg, destination=None, qbit_url=None, *, secret=None):
             for service in SERVICES + ('radarr.service', 'prowlarr.service'):
                 reference_paths += ['/etc/systemd/system/' + service,
                                     '/etc/systemd/system/' + service + '.d']
-            for name in ('media-server', 'update-live', 'media-vps'):
+            for name in ('media-server', 'update-live', 'media-vps', 'helper'):
                 reference_paths.append('/usr/local/bin/' + name)
             for source in dict.fromkeys(reference_paths):
                 source = Path(source)
