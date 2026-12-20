@@ -515,7 +515,7 @@ def check_ready():
     return state
 
 
-def install(args):
+def install(args, *, restore_secret=None):
     if os.geteuid()!=0:raise ValueError('Run the installer as root or through sudo.')
     release=Path('/etc/os-release').read_text()
     if 'ID=ubuntu' not in release or not any('VERSION_ID="'+v+'"' in release for v in ('24.04','26.04')):
@@ -531,17 +531,18 @@ def install(args):
     qbit_cache=Path(cfg['home'])/'.config/media-request-bot/qbit-migration.json'
     if not qbit_snapshot and not args.fresh_qbit and state.get('restored') and qbit_cache.exists():
         qbit_snapshot=qbit_migrate.validate(json.loads(qbit_cache.read_text()))
-    if not state.get('storage'):
-        if args.storage:
-            state['storage']=storage.configure(args.storage)
-        else:
-            print('1. Detect and combine four 8 TB drives (blank data disks only)')
-            print('2. Use an existing mounted media directory')
-            choice=input('Storage mode [1]: ').strip() or '1'
-            if choice not in ('1','2'):raise ValueError('Choose storage mode 1 or 2.')
-            state['storage']=storage.configure(input('Mounted media directory: ').strip() if choice=='2' else None)
-        save(state)
-    storage.verify_pool(state['storage']);pool=state['storage']['pool']
+    def configure_storage():
+        if not state.get('storage'):
+            if args.storage:
+                state['storage']=storage.configure(args.storage)
+            else:
+                print('1. Detect and combine four 8 TB drives (blank data disks only)')
+                print('2. Use an existing mounted media directory')
+                choice=input('Storage mode [1]: ').strip() or '1'
+                if choice not in ('1','2'):raise ValueError('Choose storage mode 1 or 2.')
+                state['storage']=storage.configure(input('Mounted media directory: ').strip() if choice=='2' else None)
+            save(state)
+        storage.verify_pool(state['storage'])
     host=args.host or state.get('host') or input('Server public IPv4 address or hostname (for FTP): ').strip()
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}',host):raise ValueError('Invalid host. Enter an IP/hostname without scheme or port.')
     password=getpass.getpass('Password for waqaar on all web apps and FTP: ')
@@ -552,10 +553,14 @@ def install(args):
             nonlocal qbit_snapshot
             qbit_snapshot=prepare_restore(snapshot,qbit_snapshot,
                                          use_embedded=not args.fresh_qbit and not args.qbit_settings)
-        manage.restore(cfg,backup,prepare=prepare)
+        manage.restore(cfg,backup,prepare=prepare,secret=restore_secret,
+                       before_apply=configure_storage)
         if qbit_snapshot:
             manage.atomic(qbit_cache,json.dumps(qbit_snapshot)+'\n');manage.own(qbit_cache,cfg)
         state['restored']=True;save(state)
+    else:
+        configure_storage()
+    pool=state['storage']['pool']
     # Compatibility for older archives which predate the combined backup.
     if not args.fresh_qbit and qbit_snapshot is None:
         extra=choose_qbit_backup()
@@ -593,15 +598,30 @@ def install(args):
 def main():
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=('install','status','activate'),nargs='?',default='install')
-    parser.add_argument('--restore');parser.add_argument('--storage');parser.add_argument('--host')
+    parser.add_argument('command',choices=('install','status','activate','cloud-backup'),nargs='?',default='install')
+    parser.add_argument('cloud_action',nargs='?',choices=('setup','now','status','disable','enable'))
+    source=parser.add_mutually_exclusive_group()
+    source.add_argument('--restore')
+    source.add_argument('--restore-onedrive',action='store_true')
+    parser.add_argument('--storage');parser.add_argument('--host')
     parser.add_argument('--qbit-settings');parser.add_argument('--fresh-qbit',action='store_true')
     args=parser.parse_args()
     if os.geteuid()!=0:raise ValueError('Use sudo media-vps.')
-    if args.command=='install':
-        if not args.restore:args.restore=choose_backup()
+    if args.command=='cloud-backup':
+        import onedrive_backup
+        onedrive_backup.operate(args.cloud_action or 'status',check_ready)
+    elif args.cloud_action or (args.restore_onedrive and args.command!='install'):
+        parser.error('Use --restore-onedrive with install, or a cloud action with cloud-backup.')
+    elif args.command=='install':
         if args.qbit_settings and args.fresh_qbit:raise ValueError('Choose a qBittorrent backup or fresh defaults, not both.')
-        install(args)
+        if args.restore_onedrive:
+            if SETTINGS.exists() and json.loads(SETTINGS.read_text()).get('ready'):
+                raise ValueError('OneDrive restore needs a fresh VPS. To configure backups here, use media-vps cloud-backup setup.')
+            import onedrive_backup
+            onedrive_backup.restore(args,install)
+        else:
+            if not args.restore:args.restore=choose_backup()
+            install(args)
     elif args.command=='status':
         state=check_ready();print('Services ready. Media directory: '+state['pool'])
     else:
@@ -623,7 +643,7 @@ if __name__=='__main__':
     except (ValueError,RuntimeError) as error:
         print('Setup stopped: '+str(error),file=sys.stderr)
         raise SystemExit(1)
-    except (OSError,sqlite3.Error,StopIteration):
+    except (OSError,sqlite3.Error,StopIteration,subprocess.CalledProcessError):
         print('Setup stopped. Check disk mounts, app API readiness and the setup step above. '
               'Credentials suppressed.',file=sys.stderr)
         raise SystemExit(1)

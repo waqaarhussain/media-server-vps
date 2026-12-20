@@ -335,7 +335,7 @@ def revision():
     return exported.read_text().strip() if exported.exists() else 'unversioned-source-archive'
 
 
-def backup(cfg, destination=None, qbit_url=None):
+def backup(cfg, destination=None, qbit_url=None, *, secret=None):
     home = Path(cfg['home'])
     folder = home / 'media-server-backups'
     folder.mkdir(parents=True, exist_ok=True)
@@ -349,7 +349,8 @@ def backup(cfg, destination=None, qbit_url=None):
     # aborts rather than silently producing an incomplete migration backup.
     import qbit_migrate
     qbit_settings = qbit_migrate.capture_live(qbit_url) if qbit_url else qbit_migrate.capture_live()
-    secret = passphrase(confirm=True)
+    if secret is None:
+        secret = passphrase(confirm=True)
     versions = {}
     for lower in APPS:
         versions[lower] = api(lower, 'system/status').get('version')
@@ -443,7 +444,7 @@ def backup(cfg, destination=None, qbit_url=None):
     print(destination)
 
 
-def restore(cfg, filename, prepare=None):
+def restore(cfg, filename, prepare=None, *, secret=None, before_apply=None):
     filename = Path(filename).resolve()
     for lower in APPS:
         if (Path('/var/lib') / lower / 'config.xml').exists() or active(lower + '.service'):
@@ -451,7 +452,8 @@ def restore(cfg, filename, prepare=None):
     home = Path(cfg['home'])
     if (home / '.config/media-request-bot/telegram.env').exists():
         raise ValueError('Existing bot configuration found. Restore stopped.')
-    secret = passphrase()
+    if secret is None:
+        secret = passphrase()
     with tempfile.TemporaryDirectory(prefix='media-server-restore-') as temp:
         temp = Path(temp)
         archive = temp / 'snapshot.tar.gz'
@@ -488,6 +490,8 @@ def restore(cfg, filename, prepare=None):
             state.pop('ui', None)
             state.pop('view', None)
             atomic(state_path, json.dumps(state))
+        if before_apply is not None:
+            before_apply()
         # Keep source bindings as reference; restored app APIs start on loopback only.
         # Provider proxy/TLS setup belongs to the new host and is not blindly replayed.
         for lower, (app, port, _) in APPS.items():
